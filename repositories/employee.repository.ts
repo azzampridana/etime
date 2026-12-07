@@ -4,6 +4,20 @@ import { getPrisma } from "@/lib/db/prisma";
 import type { DatabaseTransaction } from "@/lib/db/transaction";
 import type { EmployeeListInput } from "@/schemas/employee.schema";
 
+// Self-service projection: deliberately excludes banking, identity numbers and administrative metadata.
+export function findEmployeeInformationByUserId(userId: string) {
+  return getPrisma().employee.findFirst({
+    where: { userId, user: { is: { isActive: true, role: "USER" } } },
+    select: {
+      fullName: true, jobTitle: true, employeeNumber: true, employmentStatus: true,
+      placeOfBirth: true, dateOfBirth: true, gender: true, maritalStatus: true,
+      phoneNumber: true, address: true, employmentType: true, joinDate: true, employmentEndDate: true,
+      user: { select: { email: true, workSchedule: { select: { name: true, requiredWorkMinutes: true } } } },
+    },
+  });
+}
+export type EmployeeInformationRecord = NonNullable<Awaited<ReturnType<typeof findEmployeeInformationByUserId>>>;
+
 const summarySelect = { id: true, fullName: true, jobTitle: true, employeeNumber: true,
   employmentStatus: true, joinDate: true, bankName: true, bankAccountNumber: true, bankAccountHolder: true,
   user: { select: { id: true, email: true } } } satisfies Prisma.EmployeeSelect;

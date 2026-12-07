@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { AlertDialog, DropdownMenu } from "radix-ui";
-import { CalendarDays, LogOut, Receipt } from "lucide-react";
+import { CalendarDays, ContactRound, LogOut, Receipt } from "lucide-react";
 import Link from "next/link";
 import { logoutAction } from "@/actions/auth";
 import { Button } from "@/components/ui/button";
@@ -61,6 +61,7 @@ export function AccountMenu({ user, showPayslips = false }: { user: AccountIdent
             </DropdownMenu.Label>
             <DropdownMenu.Separator className="my-1 h-px bg-border" />
             {showPayslips && <DropdownMenu.Item asChild className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"><Link prefetch={false} href="/payslips"><Receipt aria-hidden="true" className="size-4" />My Payslips</Link></DropdownMenu.Item>}
+            {showPayslips && <DropdownMenu.Item asChild className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"><Link prefetch={false} href="/user-information"><ContactRound aria-hidden="true" className="size-4" />User Information</Link></DropdownMenu.Item>}
             {showPayslips && <DropdownMenu.Item asChild className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"><Link prefetch={false} href="/time-off"><CalendarDays aria-hidden="true" className="size-4" />Time Off</Link></DropdownMenu.Item>}
             <DropdownMenu.Item
               className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"
