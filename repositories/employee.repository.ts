@@ -10,7 +10,8 @@ const summarySelect = { id: true, fullName: true, jobTitle: true, employeeNumber
 const detailSelect = { ...summarySelect, userId: true, nik: true, phoneNumber: true, address: true,
   npwp: true, placeOfBirth: true, dateOfBirth: true, gender: true, maritalStatus: true,
   employmentType: true, bpjsKesehatanNumber: true, bpjsKetenagakerjaanNumber: true,
-  employmentEndDate: true, version: true } satisfies Prisma.EmployeeSelect;
+  employmentEndDate: true, version: true,
+  _count: { select: { timeOffPeriods: true, timeOffRequests: true, timeOffAdjustments: true } } } satisfies Prisma.EmployeeSelect;
 export type EmployeeSummaryRecord = Prisma.EmployeeGetPayload<{ select: typeof summarySelect }>;
 export type EmployeeDetailRecord = Prisma.EmployeeGetPayload<{ select: typeof detailSelect }>;
 // Narrow banking projection for Payroll; no personal-profile fields leave this lookup.

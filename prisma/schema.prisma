@@ -12,6 +12,147 @@ enum Role {
   USER
 }
 
+enum TimeOffLeaveType {
+  ANNUAL_LEAVE
+}
+
+enum TimeOffRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum TimeOffDocumentType {
+  DRAFT
+  FINAL
+}
+
+enum TimeOffAdjustmentType {
+  GRANT
+  DEDUCTION
+  REVERSAL
+}
+
+// Calendar boundaries are inclusive DATE values. Policy snapshots are immutable
+// once used; no stored balance or active/expired flag. See docs/time-off-foundation.md.
+model TimeOffPeriod {
+  id                    String   @id @default(uuid()) @db.Char(36)
+  employeeId            String   @db.Char(36)
+  employee              Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  periodStart           DateTime @db.Date
+  periodEnd             DateTime @db.Date
+  startDateSnapshot     DateTime @db.Date
+  eligibilityDate       DateTime @db.Date
+  policyVersion         String   @db.VarChar(20)
+  monthlyAccrualDays     Int
+  annualEntitlementDays Int
+  waitingPeriodMonths   Int
+  createdAt             DateTime @default(now()) @db.DateTime(3)
+  updatedAt             DateTime @updatedAt @db.DateTime(3)
+  requests              TimeOffRequest[]
+  adjustments           TimeOffAdjustment[]
+
+  @@unique([employeeId, periodStart])
+  @@map("time_off_period")
+}
+
+model TimeOffRequest {
+  id                 String               @id @default(uuid()) @db.Char(36)
+  employeeId         String               @db.Char(36)
+  employee           Employee             @relation(fields: [employeeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  // Service must verify period.employeeId == employeeId inside the transaction.
+  periodId           String               @db.Char(36)
+  period             TimeOffPeriod        @relation(fields: [periodId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  requestNumber      String               @unique @db.VarChar(64)
+  leaveType          TimeOffLeaveType      @default(ANNUAL_LEAVE)
+  totalDays          Int
+  reason             String               @db.Text
+  status             TimeOffRequestStatus @default(PENDING)
+  version            Int                  @default(1)
+  submittedById      String               @db.Char(36)
+  submittedBy        User                 @relation("TimeOffSubmitter", fields: [submittedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  submittedAt        DateTime             @default(now()) @db.DateTime(3)
+  reviewedById       String?              @db.Char(36)
+  reviewedBy         User?                @relation("TimeOffReviewer", fields: [reviewedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reviewedAt         DateTime?            @db.DateTime(3)
+  rejectionReason    String?              @db.Text
+  cancelledById      String?              @db.Char(36)
+  cancelledBy        User?                @relation("TimeOffCanceller", fields: [cancelledById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelledAt        DateTime?            @db.DateTime(3)
+  cancellationReason String?              @db.Text
+  createdAt          DateTime             @default(now()) @db.DateTime(3)
+  updatedAt          DateTime             @updatedAt @db.DateTime(3)
+  dates              TimeOffRequestDate[]
+  documents          TimeOffDocument[]
+
+  @@index([employeeId, status, submittedAt, id])
+  @@index([periodId, status])
+  @@index([status, submittedAt, id])
+  @@index([submittedById])
+  @@index([reviewedById])
+  @@index([cancelledById])
+  @@map("time_off_request")
+}
+
+model TimeOffRequestDate {
+  id        String         @id @default(uuid()) @db.Char(36)
+  requestId String         @db.Char(36)
+  request   TimeOffRequest @relation(fields: [requestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  leaveDate DateTime       @db.Date
+  createdAt DateTime       @default(now()) @db.DateTime(3)
+
+  // Active overlap across requests requires employee serialization, not a
+  // permanent employee/date unique constraint that would block resubmission.
+  @@unique([requestId, leaveDate])
+  @@index([leaveDate])
+  @@map("time_off_request_date")
+}
+
+model TimeOffAdjustment {
+  id             String        @id @default(uuid()) @db.Char(36)
+  employeeId     String        @db.Char(36)
+  employee       Employee      @relation(fields: [employeeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  periodId       String        @db.Char(36)
+  period         TimeOffPeriod @relation(fields: [periodId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  // No default type: signed amounts alone cannot identify correction intent.
+  adjustmentType TimeOffAdjustmentType
+  reversalOfId   String? @db.Char(36)
+  reversalOf     TimeOffAdjustment? @relation("TimeOffAdjustmentReversals", fields: [reversalOfId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reversals      TimeOffAdjustment[] @relation("TimeOffAdjustmentReversals")
+  // Signed, nonzero whole days; services enforce type/sign/scope and reversal limits.
+  adjustmentDays Int
+  reason         String        @db.Text
+  createdById    String        @db.Char(36)
+  createdBy      User          @relation("TimeOffAdjustmentCreator", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt      DateTime      @default(now()) @db.DateTime(3)
+
+  @@index([employeeId, periodId])
+  @@index([periodId, createdAt, id])
+  @@index([createdById])
+  @@index([reversalOfId])
+  @@map("time_off_adjustment")
+}
+
+model TimeOffDocument {
+  id              String              @id @default(uuid()) @db.Char(36)
+  requestId       String              @db.Char(36)
+  request         TimeOffRequest      @relation(fields: [requestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  type            TimeOffDocumentType
+  version         Int
+  templateVersion String              @db.VarChar(50)
+  // Versioned identity, request and approval snapshot contract in types/time-off.ts.
+  // Immutable after creation; FINAL validity additionally requires APPROVED request.
+  snapshot        Json
+  generatedById   String              @db.Char(36)
+  generatedBy     User                @relation("TimeOffDocumentGenerator", fields: [generatedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  generatedAt     DateTime            @default(now()) @db.DateTime(3)
+
+  @@unique([requestId, type, version])
+  @@index([generatedById])
+  @@map("time_off_document")
+}
+
 // Employment lifecycle is independent of login access and application roles.
 enum EmploymentStatus {
   ACTIVE
@@ -101,6 +242,11 @@ model WorkSchedule {
 }
 
 model User {
+  timeOffSubmissions TimeOffRequest[] @relation("TimeOffSubmitter")
+  timeOffReviews TimeOffRequest[] @relation("TimeOffReviewer")
+  timeOffCancellations TimeOffRequest[] @relation("TimeOffCanceller")
+  timeOffAdjustments TimeOffAdjustment[] @relation("TimeOffAdjustmentCreator")
+  timeOffDocuments TimeOffDocument[] @relation("TimeOffDocumentGenerator")
   id             String       @id @default(uuid()) @db.Char(36)
   name           String       @db.VarChar(100)
   position       String?      @db.VarChar(100)
@@ -129,6 +275,9 @@ model User {
 }
 
 model Employee {
+  timeOffPeriods TimeOffPeriod[]
+  timeOffRequests TimeOffRequest[]
+  timeOffAdjustments TimeOffAdjustment[]
   npwp                         String? @db.VarChar(32)
   placeOfBirth                 String? @db.VarChar(100)
   dateOfBirth                  DateTime? @db.Date

@@ -61,6 +61,9 @@ export async function updateEmployee(id: unknown, raw: unknown) {
     if (before.version !== version) throw new ApplicationError("EMPLOYEE_CONFLICT", "Employee changed. Reload before saving.");
     // User linkage is never submitted or written. FK unlinking cannot be overwritten by this editor.
     const previous = toEmployeeDetail(before);
+    if (previous.joinDateLocked && input.joinDate !== previous.joinDate) {
+      throw new ApplicationError("EMPLOYEE_INVALID", "Join Date is locked by persisted Time Off history. A separately reviewed historical correction is required.");
+    }
     const fields = (Object.keys(input) as (keyof EmployeeInput)[]).filter(key => input[key] !== previous[key]);
     const result = await updateEmployeeRecord(employeeId, version, persistence(input), tx);
     if (result.count !== 1) throw new ApplicationError("EMPLOYEE_CONFLICT", "Employee changed. Reload before saving.");
@@ -69,5 +72,5 @@ export async function updateEmployee(id: unknown, raw: unknown) {
     const after = await findEmployeeRecord(employeeId, tx);
     if (!after) throw new ApplicationError("EMPLOYEE_CONFLICT", "Employee changed. Reload before saving.");
     return toEmployeeDetail(after);
-  });
+  }, "ReadCommitted");
 }

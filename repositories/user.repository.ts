@@ -52,7 +52,10 @@ export async function findUserDeletionDependencies(id: string, tx: DatabaseTrans
   const correction = await tx.attendanceCorrectionRequest.findFirst({ where: { OR: [{ userId: id }, { reviewedById: id }] }, select: { id: true } });
   const overtimeCorrection = await tx.overtimeCorrectionRequest.findFirst({ where: { OR: [{ userId: id }, { reviewedById: id }] }, select: { id: true } });
   const payslip = await tx.payslip.findFirst({ where: { userId: id }, select: { id: true } });
-  return { attendance, grant, correction, overtimeCorrection, payslip };
+  const timeOffRequest = await tx.timeOffRequest.findFirst({ where: { OR: [{ submittedById: id }, { reviewedById: id }, { cancelledById: id }] }, select: { id: true } });
+  const timeOffAdjustment = await tx.timeOffAdjustment.findFirst({ where: { createdById: id }, select: { id: true } });
+  const timeOffDocument = await tx.timeOffDocument.findFirst({ where: { generatedById: id }, select: { id: true } });
+  return { attendance, grant, correction, overtimeCorrection, payslip, timeOffRequest, timeOffAdjustment, timeOffDocument };
 }
 
 export function deleteUserRecord(id: string, tx: DatabaseTransaction) {

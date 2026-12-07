@@ -148,6 +148,9 @@ export async function deleteUser(rawId: string, context: UserMutationContext) {
     assertAdmin(actor.isActive ? actor : null);
     const user = await requireUser(id, tx);
     const dependencies = await findUserDeletionDependencies(id, tx);
+    if (dependencies.timeOffRequest || dependencies.timeOffAdjustment || dependencies.timeOffDocument) {
+      throw new ApplicationError("USER_HAS_HISTORY", "This account is referenced by Time Off history. Deactivate it instead of deleting it.");
+    }
     // Attendance protects its DailyReport, authorization and overtime descendants too.
     // Issued grants retain a required, restricted grantedById reference, even if unused.
     if (dependencies.attendance || dependencies.grant || dependencies.correction || dependencies.overtimeCorrection || dependencies.payslip) {
@@ -161,6 +164,11 @@ export async function deleteUser(rawId: string, context: UserMutationContext) {
       metadata: { name: user.name, email: user.email, role: user.role, isActive: user.isActive },
     }, tx);
     return { id };
+  }).catch((error: unknown) => {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
+      throw new ApplicationError("USER_HAS_HISTORY", "This account acquired a protected history reference. Reload and deactivate it instead of deleting it.");
+    }
+    throw error;
   });
 }
 
