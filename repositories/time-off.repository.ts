@@ -167,7 +167,7 @@ export function findTimeOffSubmissionAudit(id: string, tx: DatabaseTransaction) 
   return tx.auditLog.findFirst({ where: { entityType: "TimeOffRequest", entityId: id, action: "TIME_OFF_REQUEST_SUBMITTED" },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { metadata: true } });
 }
-export function decideTimeOffRequest(id: string, employeeId: string, status: "PENDING" | "APPROVED", version: number, data: Prisma.TimeOffRequestUpdateManyMutationInput, tx: DatabaseTransaction) {
+export function decideTimeOffRequest(id: string, employeeId: string, status: "PENDING" | "APPROVED", version: number, data: Prisma.TimeOffRequestUncheckedUpdateManyInput, tx: DatabaseTransaction) {
   return tx.timeOffRequest.updateMany({ where: { id, employeeId, status, version }, data: { ...data, version: { increment: 1 } } });
 }
 export function findTimeOffEmployeeOptions(search: string, tx: DatabaseTransaction) {

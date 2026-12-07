@@ -112,7 +112,7 @@ export async function decideAdminTimeOffRequest(rawId: unknown, raw: unknown) {
     const next = command.action === "APPROVE" ? "APPROVED" : command.action === "REJECT" ? "REJECTED" : "CANCELLED";
     if (command.action === "CANCEL" && row.status === "APPROVED") validDates(row, today);
     const impact = command.action === "APPROVE" ? await approveProjection(row, employee, today, tx) : await originalImpact(row, today, next, tx);
-    const data: Prisma.TimeOffRequestUpdateManyMutationInput = command.action === "CANCEL" ? { status: next, cancelledById: actor.id, cancelledAt: now, cancellationReason: command.reason }
+    const data: Prisma.TimeOffRequestUncheckedUpdateManyInput = command.action === "CANCEL" ? { status: next, cancelledById: actor.id, cancelledAt: now, cancellationReason: command.reason }
       : { status: next, reviewedById: actor.id, reviewedAt: now, ...(command.action === "REJECT" ? { rejectionReason: command.reason } : {}) };
     const updated = await repository.decideTimeOffRequest(id, row.employeeId, row.status, command.version, data, tx);
     if (updated.count !== 1) fail("TIME_OFF_CONFLICT", "Request changed. Reload before continuing.");

@@ -23,7 +23,7 @@ export function renderLeaveLetterPdf(s: TimeOffDocumentSnapshot, context: LeaveD
       const status = context.status === "CANCELLED" ? "DIBATALKAN - TIDAK BERLAKU" : context.status === "REJECTED" ? "DITOLAK - TIDAK BERLAKU" : s.type === "DRAFT" ? "DRAFT - BELUM DISETUJUI" : "FINAL - DISETUJUI";
       let y = 48;
       function header() {
-        doc.image(path.join(process.cwd(), "assets/images/company-logo-1.png"), left, 38, { fit: [100, 50], align: "left", valign: "center" });
+        doc.image(path.join(process.cwd(), "assets/images/company-logo-1.png"), left, 38, { fit: [100, 50], valign: "center" });
         doc.font("Bold").fontSize(13).fillColor("#253747").text(s.company.name, left + 115, 50, { width: width - 115, lineBreak: false });
         doc.strokeColor("#B69250").lineWidth(1).moveTo(left, 98).lineTo(left + width, 98).stroke();
         doc.font("Bold").fontSize(11).fillColor(invalid ? "#9B2727" : "#6B542C").text(status, left, 109, { width, lineBreak: false });
